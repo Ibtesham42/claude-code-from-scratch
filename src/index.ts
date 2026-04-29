@@ -107,7 +107,7 @@ async function chat(userInput: string): Promise<string> {
 
   console.log();
   console.log(
-    `  Tokens: ${usage?.prompt_tokens || 0} in → ${usage?.completion_tokens || 0} out (${totalThisTurn} total)`
+    `  Tokens: ${usage?.prompt_tokens || 0} in -> ${usage?.completion_tokens || 0} out (${totalThisTurn} total)`
   );
   console.log(
     `  Estimate was: ~${estimatedInput} tokens (actual: ${usage?.prompt_tokens || 0})`
