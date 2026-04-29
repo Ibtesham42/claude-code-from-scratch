@@ -1,68 +1,56 @@
 /**
- * Claude Code from Scratch — Chapter 1: The Context Engineering Manifesto
+ * Groq Code from Scratch — Chapter 1: The Context Engineering Manifesto
  *
- * Our first API call to the Anthropic Messages API.
- * This is the simplest possible context: a brief system prompt
- * and a single user message. Everything else in this book builds
- * upon this foundation.
+ * Our first API call using Groq (LLaMA / Mixtral).
+ * Same structure as Anthropic version.
  *
  * Usage:
  *   npx tsx src/index.ts
  *
  * Prerequisites:
- *   - ANTHROPIC_API_KEY set in environment or .env file
+ *   - GROQ_API_KEY set in environment or .env file
  *   - npm install completed
  */
 
-// Must be the first import — silences Node's DEP0040 punycode warning
-// before @anthropic-ai/sdk's transitive dependencies are loaded.
-import "./silence.js";
-import Anthropic from "@anthropic-ai/sdk";
+import "dotenv/config";
+import Groq from "groq-sdk";
+import { config } from "./config.js";
 
-// Initialize the Anthropic client.
-// The SDK automatically reads ANTHROPIC_API_KEY from the environment.
-const client = new Anthropic();
+// Initialize Groq client
+const client = new Groq({
+  apiKey: process.env.GROQ_API_KEY,
+});
 
 async function main(): Promise<void> {
   console.log("=".repeat(60));
-  console.log("  Claude Code from Scratch — Chapter 1");
+  console.log("  Groq Code from Scratch — Chapter 1");
   console.log("  The Context Engineering Manifesto");
+  console.log(`  Model: ${config.model} (Free Tier)`);
   console.log("=".repeat(60));
   console.log();
 
-  // -----------------------------------------------------------------
-  // THE API CALL
-  //
-  // This is the fundamental operation. Every interaction with Claude
-  // goes through client.messages.create(). The parameters define the
-  // CONTEXT that the model receives:
-  //
-  //   model      → which Claude model to use
-  //   max_tokens → maximum output tokens the model can generate
-  //   system     → the system prompt (model's identity and rules)
-  //   messages   → the conversation history (user and assistant turns)
-  //
-  // In later chapters, we will add:
-  //   tools      → tool definitions (Ch 5)
-  //   stream     → streaming responses (Ch 17)
-  //   metadata   → request metadata
-  // -----------------------------------------------------------------
+  // Check if API key is set
+  if (!process.env.GROQ_API_KEY) {
+    console.error("GROQ_API_KEY not found in environment variables");
+    console.error("\nGet your free API key from: https://console.groq.com");
+    console.error("Then set it in .env file or environment:\n");
+    console.error("  echo 'GROQ_API_KEY=your_key_here' > .env\n");
+    process.exit(1);
+  }
 
-  console.log("Making our first API call...\n");
+  console.log("Making our first API call to Groq (free tier)...\n");
 
-  const message = await client.messages.create({
-    model: "claude-sonnet-4-20250514",
-    max_tokens: 1024,
+  const completion = await client.chat.completions.create({
+    model: config.model,
+    max_tokens: config.maxTokens,
+    temperature: config.temperature,
+    top_p: config.topP,
 
-    // The system prompt: the model's identity and behavioral rules.
-    // Right now, a single sentence. By Chapter 3, this will be a
-    // carefully designed document of thousands of tokens.
-    system: "You are a helpful coding assistant.",
-
-    // The conversation history: an array of message objects.
-    // Right now, a single user message. By Chapter 4, we will
-    // manage a growing history across multiple turns.
     messages: [
+      {
+        role: "system",
+        content: "You are a helpful coding assistant specializing in context engineering.",
+      },
       {
         role: "user",
         content: "What is context engineering? Answer in 2-3 sentences.",
@@ -70,87 +58,57 @@ async function main(): Promise<void> {
     ],
   });
 
-  // -----------------------------------------------------------------
-  // RESPONSE PROCESSING
-  //
-  // The response's `content` is an array of content blocks.
-  // Each block has a `type`:
-  //   - "text"     → a text response from the model
-  //   - "tool_use" → a tool call request (we'll add this in Ch 5)
-  //
-  // For now, we only expect text blocks.
-  // -----------------------------------------------------------------
+  // Response processing
+  const responseText = completion.choices[0]?.message?.content;
 
-  const textBlock = message.content.find((block) => block.type === "text");
-
-  if (textBlock && textBlock.type === "text") {
+  if (responseText) {
     console.log("Response:");
     console.log("-".repeat(60));
-    console.log(textBlock.text);
+    console.log(responseText);
     console.log("-".repeat(60));
   }
 
-  // -----------------------------------------------------------------
-  // TOKEN USAGE
-  //
-  // Every API call reports token usage. Understanding these numbers
-  // is essential to context engineering:
-  //
-  //   input_tokens  → tokens sent TO the model (system + messages)
-  //   output_tokens → tokens generated BY the model
-  //
-  // Cost = (input_tokens × input_price) + (output_tokens × output_price)
-  //
-  // In Chapter 10, we'll build a token budget tracker.
-  // In Chapter 13, we'll optimize costs with prompt caching.
-  // -----------------------------------------------------------------
-
+  // Token usage (still useful to track even though it's free)
   console.log();
-  console.log("Token Usage:");
-  console.log(`  Input tokens:  ${message.usage.input_tokens}`);
-  console.log(`  Output tokens: ${message.usage.output_tokens}`);
-  console.log(
-    `  Total tokens:  ${message.usage.input_tokens + message.usage.output_tokens}`
-  );
+  console.log("Token Usage (Free!):");
+
+  const usage = completion.usage;
+
+  if (usage) {
+    console.log(`  Input tokens:  ${usage.prompt_tokens}`);
+    console.log(`  Output tokens: ${usage.completion_tokens}`);
+    console.log(
+      `  Total tokens:  ${usage.prompt_tokens + usage.completion_tokens}`
+    );
+    console.log(`  Cost:          $0.00 (Groq free tier)`);
+  }
+
   console.log();
   console.log("Response Metadata:");
-  console.log(`  Model:         ${message.model}`);
-  console.log(`  Stop reason:   ${message.stop_reason}`);
-  console.log(`  Response ID:   ${message.id}`);
-
-  // -----------------------------------------------------------------
-  // WHAT'S NOT HERE YET
-  //
-  // This is the simplest possible context. Here's what we'll add:
-  //
-  //   Ch 2  → Token counting and an interactive CLI
-  //   Ch 3  → A real system prompt with environment detection
-  //   Ch 4  → Multi-turn conversation history management
-  //   Ch 5  → Tool definitions (Read, Write, Edit, Bash, Grep...)
-  //   Ch 6  → The agent loop (think → act → observe → repeat)
-  //   Ch 10 → Context compression for long sessions
-  //   Ch 11 → Persistent memory (CLAUDE.md, auto-memory)
-  //   Ch 12 → Dynamic context assembly pipeline
-  //   Ch 13 → Prompt caching and cost optimization
-  //   Ch 16 → Permission system and safety checks
-  //   Ch 17 → Streaming for real-time output
-  // -----------------------------------------------------------------
+  console.log(`  Model: ${completion.model}`);
+  console.log(`  Finish reason: ${completion.choices[0]?.finish_reason || 'unknown'}`);
 
   console.log();
   console.log("=".repeat(60));
-  console.log("  Chapter 1 complete. Next: Ch 2 — Tokens & Windows");
+  console.log("  Chapter 1 complete!");
+  console.log("  Next: Ch 2 — Tokens & Windows");
   console.log("=".repeat(60));
 }
 
 main().catch((error: Error) => {
   console.error("Error:", error.message);
 
-  if (error.message.includes("API key")) {
-    console.error(
-      "\nHint: Make sure ANTHROPIC_API_KEY is set in your environment."
-    );
-    console.error("  export ANTHROPIC_API_KEY=sk-ant-your-key-here");
-    console.error("  Or create a .env file (see .env.example)");
+  if (error.message.includes("API key") || error.message.includes("api_key")) {
+    console.error("\n Hint: Set your Groq API key:");
+    console.error("  Create .env file with: GROQ_API_KEY=your_key_here");
+    console.error("  Get free key from: https://console.groq.com");
+  }
+
+  if (error.message.includes("rate limit")) {
+    console.error("\n Rate limit hit. Free tier limits:");
+    console.error("  - Requests: ~30 per minute");
+    console.error("  - Tokens: ~5000 per minute");
+    console.error("  Wait a moment and try again.");
   }
 
   process.exit(1);
