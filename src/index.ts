@@ -1,5 +1,5 @@
 /**
- * Claude Code from Scratch — Chapter 2: The Anatomy of Context
+ * Groq Code from Scratch — Chapter 2: The Anatomy of Context
  *
  * WHAT'S NEW IN THIS CHAPTER:
  *   - Interactive CLI loop (readline-based)
@@ -21,10 +21,9 @@
  * After each response, token usage is displayed.
  */
 
-// Must be the first import — silences Node's DEP0040 punycode warning
-// before @anthropic-ai/sdk's transitive dependencies are loaded.
+// Must be the first import — silences warnings
 import "./silence.js";
-import Anthropic from "@anthropic-ai/sdk";
+import Groq from "groq-sdk";
 import * as readline from "node:readline";
 import { config } from "./config.js";
 import { MessageBuilder, type Message } from "./core/messages.js";
@@ -34,13 +33,17 @@ import {
   calculateBudget,
   formatTokenCount,
   contextUtilization,
+  getContextWindowSize,
 } from "./core/tokens.js";
 
 // -----------------------------------------------------------------------
 // Initialize
 // -----------------------------------------------------------------------
 
-const client = new Anthropic();
+const client = new Groq({
+  apiKey: config.apiKey,
+});
+
 const tokenTracker = new TokenTracker();
 
 // The system prompt — still simple for now. Chapter 3 will expand this
@@ -64,46 +67,53 @@ const SYSTEM_PROMPT = "You are a helpful coding assistant. Be concise.";
 async function chat(userInput: string): Promise<string> {
   // Build the user message using our message builder
   const userMessage: Message = MessageBuilder.user(userInput);
+  
+  // Build system message
+  const systemMessage: Message = MessageBuilder.system(SYSTEM_PROMPT);
 
   // Estimate input tokens before the API call
   const estimatedInput =
     estimateTokens(SYSTEM_PROMPT) + estimateTokens(userInput);
 
-  const message = await client.messages.create({
+  const completion = await client.chat.completions.create({
     model: config.model,
     max_tokens: config.maxTokens,
-    system: SYSTEM_PROMPT,
-    messages: [userMessage],
+    temperature: config.temperature,
+    messages: [systemMessage, userMessage],
   });
+
+  const response = completion.choices[0]?.message;
+  const usage = completion.usage;
 
   // Record actual token usage from the API response
-  tokenTracker.recordUsage({
-    inputTokens: message.usage.input_tokens,
-    outputTokens: message.usage.output_tokens,
-  });
+  if (usage) {
+    tokenTracker.recordUsage({
+      inputTokens: usage.prompt_tokens,
+      outputTokens: usage.completion_tokens,
+    });
+  }
 
   // Extract text from response
-  const textBlock = message.content.find((block) => block.type === "text");
-  const responseText =
-    textBlock && textBlock.type === "text"
-      ? textBlock.text
-      : "(no text response)";
+  const responseText = response?.content || "(no text response)";
 
   // Display token usage for this turn
   const budget = calculateBudget();
-  const totalThisTurn =
-    message.usage.input_tokens + message.usage.output_tokens;
-  const utilization = contextUtilization(message.usage.input_tokens);
+  const totalThisTurn = usage 
+    ? usage.prompt_tokens + usage.completion_tokens 
+    : 0;
+  const utilization = usage 
+    ? contextUtilization(usage.prompt_tokens) 
+    : 0;
 
   console.log();
   console.log(
-    `  Tokens: ${message.usage.input_tokens} in → ${message.usage.output_tokens} out (${totalThisTurn} total)`
+    `  Tokens: ${usage?.prompt_tokens || 0} in → ${usage?.completion_tokens || 0} out (${totalThisTurn} total)`
   );
   console.log(
-    `  Estimate was: ~${estimatedInput} tokens (actual: ${message.usage.input_tokens})`
+    `  Estimate was: ~${estimatedInput} tokens (actual: ${usage?.prompt_tokens || 0})`
   );
   console.log(
-    `  Window: ${formatTokenCount(message.usage.input_tokens)} / ${formatTokenCount(budget.total)} (${utilization.toFixed(1)}% used)`
+    `  Window: ${formatTokenCount(usage?.prompt_tokens || 0)} / ${formatTokenCount(budget.total)} (${utilization.toFixed(1)}% used)`
   );
   console.log();
 
@@ -115,16 +125,31 @@ async function chat(userInput: string): Promise<string> {
 // -----------------------------------------------------------------------
 
 async function main(): Promise<void> {
+  // Check API key
+  if (!config.apiKey) {
+    console.error("=".repeat(60));
+    console.error("ERROR: GROQ_API_KEY not found");
+    console.error("=".repeat(60));
+    console.error();
+    console.error("Get your free API key from: https://console.groq.com");
+    console.error();
+    console.error("Then set it in your .env file:");
+    console.error("  GROQ_API_KEY=your_key_here");
+    console.error();
+    process.exit(1);
+  }
+
   const budget = calculateBudget();
+  const windowSize = getContextWindowSize();
 
   console.log("=".repeat(60));
-  console.log("  Claude Code from Scratch — Chapter 2");
+  console.log("  Groq Code from Scratch — Chapter 2");
   console.log("  The Anatomy of Context");
   console.log("=".repeat(60));
   console.log();
   console.log(`  Model:          ${config.model}`);
   console.log(
-    `  Context window: ${formatTokenCount(budget.total)} tokens`
+    `  Context window: ${formatTokenCount(windowSize)} tokens`
   );
   console.log(
     `  Max output:     ${formatTokenCount(budget.reservedForOutput)} tokens`
@@ -175,7 +200,7 @@ async function main(): Promise<void> {
 
       try {
         const response = await chat(trimmed);
-        console.log(`Claude: ${response}`);
+        console.log(`Groq: ${response}`);
         console.log();
       } catch (error) {
         if (error instanceof Error) {
@@ -183,7 +208,13 @@ async function main(): Promise<void> {
 
           if (error.message.includes("API key")) {
             console.error(
-              "Hint: Set ANTHROPIC_API_KEY in your environment or .env file."
+              "Hint: Set GROQ_API_KEY in your environment or .env file."
+            );
+          }
+          
+          if (error.message.includes("rate limit")) {
+            console.error(
+              "Hint: Groq free tier has rate limits. Wait a moment and try again."
             );
           }
         }

@@ -1,57 +1,71 @@
 /**
- * Configuration for Claude Code from Scratch.
+ * Groq Code from Scratch — Configuration
  *
- * This file centralizes all configuration values. In later chapters,
- * this will grow to include tool settings, memory paths, permission
- * modes, and more.
- *
- * For now, it's minimal — just the model and token settings.
+ * This file centralizes all configuration values for Groq's free tier.
  */
+
+import dotenv from "dotenv";
+dotenv.config();
 
 export const config = {
   /**
-   * The Claude model to use.
-   * - claude-sonnet-4-20250514: Fast, capable, cost-effective (recommended for development)
-   * - claude-opus-4-20250514: Most capable, slower, more expensive
-   * - claude-haiku-3-5-20241022: Fastest, cheapest, less capable
+   * The Groq model to use (free tier).
+   * - llama-3.3-70b-versatile: Most capable (recommended)
+   * - mixtral-8x7b-32768: Good balance, larger context
+   * - gemma2-9b-it: Fast, lightweight
+   * - llama-3.1-8b-instant: Fastest, good for simple tasks
    */
-  model: "claude-sonnet-4-20250514" as const,
+  model: "llama-3.3-70b-versatile" as const,
 
   /**
-   * Maximum number of tokens the model can generate in a response.
-   * 1024 tokens ≈ 750 words. Increase for longer responses.
+   * Maximum number of tokens the model can generate.
+   * 1024 tokens is a good balance for most use cases.
    */
   maxTokens: 1024,
 
   /**
-   * The system prompt version. We'll track this as it evolves.
-   * Chapter 1: Single sentence.
-   * Chapter 3: Full system prompt with environment detection.
+   * Temperature controls randomness (0.0 to 1.0).
+   * Lower = more focused/deterministic
+   * Higher = more creative/varied
    */
-  systemPromptVersion: "0.1.0",
+  temperature: 0.7,
+
+  /**
+   * Top-p sampling for nucleus sampling.
+   * Alternative to temperature for controlling diversity.
+   */
+  topP: 1.0,
+
+  /**
+   * The system prompt version. We'll track this as it evolves.
+   */
+  systemPromptVersion: "1.0.0",
+
+  /**
+   * Groq API key from environment variables.
+   */
+  apiKey: process.env.GROQ_API_KEY,
 } as const;
 
 /**
- * Token pricing (as of 2025, per million tokens).
- * Used for cost estimation in later chapters (Ch 13).
+ * Token pricing (all free for Groq tier).
+ * Keeping for compatibility with later chapters' cost tracking.
  */
 export const pricing = {
-  "claude-sonnet-4-20250514": {
-    input: 3.0, // $ per million input tokens
-    output: 15.0, // $ per million output tokens
-    cacheWrite: 3.75, // $ per million cached write tokens
-    cacheRead: 0.3, // $ per million cached read tokens
+  "llama-3.3-70b-versatile": {
+    input: 0,
+    output: 0,
   },
-  "claude-opus-4-20250514": {
-    input: 15.0,
-    output: 75.0,
-    cacheWrite: 18.75,
-    cacheRead: 1.5,
+  "mixtral-8x7b-32768": {
+    input: 0,
+    output: 0,
   },
-  "claude-haiku-3-5-20241022": {
-    input: 0.8,
-    output: 4.0,
-    cacheWrite: 1.0,
-    cacheRead: 0.08,
+  "gemma2-9b-it": {
+    input: 0,
+    output: 0,
+  },
+  "llama-3.1-8b-instant": {
+    input: 0,
+    output: 0,
   },
 } as const;

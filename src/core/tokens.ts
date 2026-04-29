@@ -1,5 +1,5 @@
 /**
- * Token Counting Utility — Chapter 2
+ * Token Counting Utility — Chapter 2 (Groq Edition)
  *
  * CONTEXT ENGINEERING CONCEPT: Tokens and Context Windows
  *
@@ -8,8 +8,8 @@
  * file contents — is measured in tokens. Understanding token counts
  * is essential for context engineering because:
  *
- *   1. Context windows have FIXED TOKEN LIMITS (e.g., 200K for Claude)
- *   2. Every token costs money (input and output are priced per million)
+ *   1. Context windows have FIXED TOKEN LIMITS (e.g., 128K for Groq)
+ *   2. Every token costs money (Groq free tier = $0, but we track anyway)
  *   3. Token budget must be allocated across competing needs:
  *      system prompt + tools + memory + history + current turn + output
  *
@@ -17,7 +17,7 @@
  *
  * NOTE: We use a character-based estimator (1 token ≈ 4 characters for
  * English text) because the exact tokenizer is model-specific and not
- * publicly available. The Anthropic API returns exact token counts in
+ * publicly available. The Groq API returns exact token counts in
  * its response, which we use for precise tracking after each call.
  * In Chapter 13, we'll refine this with API-based token counting.
  */
@@ -67,22 +67,23 @@ export function estimateTokens(
 // -----------------------------------------------------------------------
 // Context Window Sizes
 //
-// Different Claude models have different context windows.
+// Different Groq models have different context windows.
 // This is the HARD LIMIT — you cannot exceed it.
 // -----------------------------------------------------------------------
 
 /** Context window sizes by model (in tokens). */
 export const CONTEXT_WINDOWS: Record<string, number> = {
-  "claude-sonnet-4-20250514": 200_000,
-  "claude-opus-4-20250514": 200_000,
-  "claude-haiku-3-5-20241022": 200_000,
+  "llama-3.3-70b-versatile": 128_000,
+  "mixtral-8x7b-32768": 32_768,
+  "gemma2-9b-it": 8_192,
+  "llama-3.1-8b-instant": 128_000,
 };
 
 /**
  * Get the context window size for the current model.
  */
 export function getContextWindowSize(): number {
-  return CONTEXT_WINDOWS[config.model] ?? 200_000;
+  return CONTEXT_WINDOWS[config.model] ?? 128_000;
 }
 
 // -----------------------------------------------------------------------
@@ -184,14 +185,14 @@ export class TokenTracker {
 //
 // The context window is a fixed resource. We must allocate it:
 //
-//   ┌─────────────────────────────────────────┐
-//   │ System Prompt         ~3,000-5,000      │
-//   │ Tool Definitions      ~10,000-15,000    │
-//   │ Memory (CLAUDE.md)    ~1,000-3,000      │
-//   │ Conversation History  ~variable~        │
-//   │ Current Turn          ~variable~        │
-//   │ ─── Reserved for Output ─── ~4,096 ──── │
-//   └─────────────────────────────────────────┘
+//   +-------------------------------------------------+
+//   | System Prompt         ~3,000-5,000              |
+//   | Tool Definitions      ~10,000-15,000            |
+//   | Memory (RULES.md)     ~1,000-3,000              |
+//   | Conversation History  ~variable~                |
+//   | Current Turn          ~variable~                |
+//   | --- Reserved for Output --- ~4,096 ------------ |
+//   +-------------------------------------------------+
 //
 // In Chapter 10, we'll build a full context manager that
 // enforces these budgets. For now, we just define them.
